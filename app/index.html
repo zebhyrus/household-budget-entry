@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dompet Rumah | Anggaran Keluarga</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topinner">
+    <a class="brand" href="#/ringkasan">
+      <span class="brandmark" aria-hidden="true">Rp</span>
+      <span class="brandtext">
+        <strong>Dompet Rumah</strong>
+        <small>Uang keluarga tertata rapi setiap bulan</small>
+      </span>
+    </a>
+    <nav class="mainnav" aria-label="Bagian utama">
+      <a href="#/ringkasan" data-route="ringkasan">Ringkasan</a>
+      <a href="#/transaksi" data-route="transaksi">Transaksi</a>
+      <a href="#/anggaran" data-route="anggaran">Anggaran</a>
+      <a href="#/tujuan" data-route="tujuan">Tujuan</a>
+      <a href="#/laporan" data-route="laporan">Laporan</a>
+    </nav>
+    <div class="monthpick">
+      <label for="monthSelect">Bulan</label>
+      <select id="monthSelect"></select>
+    </div>
+  </div>
+</header>
+<main id="view" class="wrap" tabindex="-1"></main>
+<footer class="foot">
+  <div class="wrap footinner">
+    <p><strong>Dompet Rumah</strong> dibuat untuk keluarga Indonesia. Semua angka memakai Rupiah dan tersimpan di peramban ini saja.</p>
+    <p class="footnote">Data contoh keluarga Nugraha, Juni sampai November 2026. Ubah, tambah, atau hapus sesukamu, perubahan tersimpan otomatis.</p>
+  </div>
+</footer>
+<script type="module" src="main.js"></script>
+</body>
+</html>
