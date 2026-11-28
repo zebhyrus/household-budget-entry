@@ -47,4 +47,7 @@ const dossier = buildDossier(out, {
   app_max_bytes: 16777216
 });
 writeFileSync(join(out, "dossier.json"), dossier);
-console.log("Dompet Rumah handed in: " + shots.length + " screenshots, app " + appFiles.length + " files and " + appBytes + " bytes, dossier " + dossier.length + " bytes, to " + out);
+if (dossier.length > 1572864) {
+  throw new Error("main.ts: dossier.json is " + dossier.length + " bytes, over the 1.5 MiB cap");
+}
+console.log("Dompet Rumah handed in: " + shots.length + " screenshots (" + shots.map((name) => name + " " + statSync(join(shotDir, name)).size + " B").join(", ") + "), app " + appFiles.length + " files and " + appBytes + " bytes, dossier " + dossier.length + " bytes, to " + out);

@@ -8,13 +8,13 @@ function setupCanvas(canvas, height) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   return { ctx, width, height };
 }
-export function drawDonut(canvas, slices) {
-  const size = 260;
+export function drawDonut(canvas, slices, height = 260) {
+  const size = height;
   const { ctx, width } = setupCanvas(canvas, size);
   const cx = width / 2;
   const cy = size / 2;
-  const outer = 104;
-  const inner = 62;
+  const outer = Math.min(104, Math.floor(size / 2) - 8, Math.floor(width / 2) - 4);
+  const inner = Math.round(outer * 0.6);
   const total = slices.reduce((s, x) => s + x.value, 0);
   if (total <= 0) {
     ctx.fillStyle = "#5b6b60";
@@ -46,8 +46,7 @@ export function drawDonut(canvas, slices) {
   ctx.font = "700 21px Georgia, serif";
   ctx.fillText(formatShort(total), cx, cy + 20);
 }
-export function drawBars(canvas, labels, values, color) {
-  const height = 240;
+export function drawBars(canvas, labels, values, color, height = 240) {
   const { ctx, width } = setupCanvas(canvas, height);
   const padLeft = 8;
   const padRight = 8;

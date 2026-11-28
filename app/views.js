@@ -1,5 +1,5 @@
 import { CATEGORIES, GOALS_DEFAULT, MONTHLY, MONTH_NAMES, MONTH_SHORT, buildTransactions, categoryById, formatDate, formatRupiah, formatShort, monthLabel, monthShortLabel, monthTotals } from "./data.js";
-import { drawBars, drawDonut, drawLine } from "./charts.js";
+import { drawBars, drawDonut } from "./charts.js";
 const STORE_KEY = "dompetRumahV1";
 export const state = {
   monthIndex: MONTHLY.length - 1,
@@ -9,6 +9,8 @@ export const state = {
   editingId: null,
   txFilterCat: "semua",
   txFilterKind: "semua",
+  wiCat: "makan",
+  wiCut: 200000,
   reportMonth: MONTHLY.length - 1
 };
 export function loadState() {
@@ -86,12 +88,14 @@ function viewSummary() {
   const months = MONTHLY.map((mm) => monthTotals(state.transactions, mm.year, mm.month));
   const saved6 = months.reduce((s, x) => s + x.saved, 0);
   const income6 = months.reduce((s, x) => s + x.income, 0);
-  const recent = state.transactions.filter((x) => x.year === m.year && x.month === m.month).slice(0, 6);
+  const recent = state.transactions.filter((x) => x.year === m.year && x.month === m.month).slice(0, 4);
   const slices = CATEGORIES.map((c) => ({ label: c.name, value: t.byCat[c.id], color: c.color })).filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
-  const alertHtml = over.length > 0
-    ? `<div class="alert bad"><strong>Perhatian, ${over.length} kategori lewat anggaran</strong>${over.map((c) => `${c.name} sudah ${formatRupiah(t.byCat[c.id])} dari anggaran ${formatRupiah(state.budgets[c.id])}`).join(", ")}. Kurangi belanja di kategori itu sampai akhir bulan.</div>`
-    : `<div class="alert good"><strong>Semua kategori masih dalam anggaran</strong>Belanja bulan ini terkendali. Sisa anggaran bisa dialihkan ke tabungan atau tujuan.</div>`;
-  const nearHtml = near.length > 0 ? `<div class="alert warn"><strong>Mendekati batas: ${near.map((c) => c.name).join(", ")}</strong>Sudah di atas 85 persen anggaran. Tahan dulu belanja yang tidak mendesak.</div>` : "";
+  const alertLines = [];
+  if (over.length > 0) alertLines.push(`<strong>Perhatian, ${over.length} kategori lewat anggaran:</strong> ${over.map((c) => `${c.name} ${formatShort(t.byCat[c.id])} / ${formatShort(state.budgets[c.id])}`).join(" &middot; ")}.`);
+  if (near.length > 0) alertLines.push(`Mendekati batas, di atas 85 persen anggaran: ${near.map((c) => c.name).join(", ")}.`);
+  const alertHtml = alertLines.length > 0
+    ? `<div class="alert ${over.length > 0 ? "bad" : "warn"}">${alertLines.join("<br>")}</div>`
+    : `<div class="alert good"><strong>Semua kategori masih dalam anggaran.</strong> Belanja bulan ini terkendali, sisa anggaran bisa dialihkan ke tabungan atau tujuan.</div>`;
   const rows = recent.map((x) => {
     const cat = categoryById(x.cat);
     const label = x.kind === "in" ? "Pemasukan" : (cat ? cat.name : x.cat);
@@ -99,23 +103,32 @@ function viewSummary() {
     const amount = (x.kind === "in" ? "+ " : "− ") + formatRupiah(x.amount);
     return `<tr><td>${formatDate(x)}</td><td>${esc(x.desc)}</td><td><span class="dot" style="background:${color}"></span>${label}</td><td class="num">${amount}</td></tr>`;
   }).join("");
+  const goalsSaved = state.goals.reduce((s, g) => s + g.saved, 0);
+  const goalsTarget = state.goals.reduce((s, g) => s + g.target, 0);
+  const goalRows = state.goals.map((g) => {
+    const pct = g.target > 0 ? Math.round((g.saved / g.target) * 100) : 0;
+    return `<div class="minigoal"><div class="rowline"><span><strong>${esc(g.name)}</strong></span><span>${formatShort(g.saved)} dari ${formatShort(g.target)} &middot; ${pct}%</span></div><div class="bar"><span style="width:${Math.min(100, pct)}%"></span></div></div>`;
+  }).join("");
   return `
+  <div class="summary">
   <span class="kicker">Ringkasan ${monthLabel(m)}</span>
-  <h1>Uang keluarga bulan ini, sekali lihat langsung jelas</h1>
-  <p class="lede">Pemasukan ${formatRupiah(t.income)}, belanja ${formatRupiah(t.expense)}, sisa ${formatRupiah(t.saved)}. Enam bulan terakhir keluarga ini menabung ${formatRupiah(saved6)} dari pemasukan ${formatRupiah(income6)}.</p>
-  ${alertHtml}${nearHtml}
-  <div class="grid3">
+  <h1>${monthLabel(m)}: sisa ${formatRupiah(t.saved)} dari pemasukan ${formatRupiah(t.income)}</h1>
+  <p class="lede">${state.transactions.length} transaksi, ${CATEGORIES.length} kategori, ${state.goals.length} tujuan, ${MONTHLY.length} bulan. Total ditabung ${formatRupiah(saved6)} dari pemasukan ${formatRupiah(income6)}.</p>
+  ${alertHtml}
+  <div class="grid4">
     <div class="card stat good"><div class="label">Pemasukan</div><div class="value">${formatRupiah(t.income)}</div><div class="sub">Gaji, jasa desain, dan penjualan barang bekas</div></div>
     <div class="card stat warn"><div class="label">Belanja</div><div class="value">${formatRupiah(t.expense)}</div><div class="sub">${CATEGORIES.length} kategori, terbesar ${slices[0] ? slices[0].label : ""} ${slices[0] ? formatRupiah(slices[0].value) : ""}</div></div>
-    <div class="card stat ${rate >= 25 ? "good" : "bad"}"><div class="label">Sisa ditabung</div><div class="value">${formatRupiah(t.saved)}</div><div class="sub"><span class="pill ${rate >= 25 ? "good" : "bad"}">${rate}% dari pemasukan</span> Target sehat 20% atau lebih</div></div>
+    <div class="card stat ${rate >= 25 ? "good" : "bad"}"><div class="label">Sisa ditabung</div><div class="value">${formatRupiah(t.saved)}</div><div class="subline"><span class="pill ${rate >= 25 ? "good" : "bad"}">${rate}% dari pemasukan</span><span>Target sehat 20%+</span></div></div>
+    <div class="card stat"><div class="label">Jatah harian</div><div class="value">${formatRupiah(Math.round(budgetTotal() / 30))}</div><div class="sub">per hari &middot; Anggaran ${formatRupiah(budgetTotal())} &divide; 30 hari</div></div>
   </div>
   <div class="grid2">
-    <section class="card chartbox"><h2>Belanja per kategori</h2><canvas id="donutChart" class="chart" height="260" aria-label="Diagram belanja per kategori"></canvas><figcaption>Donat belanja ${monthLabel(m)}. Belanja paling besar berwarna hijau tua.</figcaption><div class="legend">${slices.map((s) => `<span><span class="dot" style="background:${s.color}"></span>${s.label} ${formatShort(s.value)}</span>`).join("")}</div></section>
-    <section class="card chartbox"><h2>Tren belanja 6 bulan</h2><canvas id="barChart" class="chart" height="240" aria-label="Grafik batang belanja enam bulan"></canvas><figcaption>Belanja bulanan Juni sampai November 2026. Bulan paling hemat ${monthShortLabel(MONTHLY[months.findIndex((x) => x.expense === Math.min(...months.map((y) => y.expense)))])}.</figcaption></section>
+    <section class="card chartbox"><h2>Belanja per kategori</h2><div class="donutwrap"><canvas id="donutChart" class="chart" height="180" aria-label="Diagram belanja per kategori"></canvas><div class="legendcol">${slices.map((s) => `<span><span class="dot" style="background:${s.color}"></span>${s.label} <strong>${formatShort(s.value)}</strong> &middot; ${t.expense > 0 ? Math.round((s.value / t.expense) * 100) : 0}%</span>`).join("")}</div></div></section>
+    <section class="card chartbox"><h2>Tabungan 6 bulan</h2><canvas id="barChart" class="chart" height="160" aria-label="Grafik batang tabungan enam bulan"></canvas><figcaption>Sisa tiap bulan yang masuk tabungan. Rata rata ${formatShort(Math.round(saved6 / 6))} per bulan.</figcaption></section>
   </div>
   <div class="grid2">
-    <section class="card chartbox"><h2>Tren tabungan 6 bulan</h2><canvas id="lineChart" class="chart" height="200" aria-label="Grafik garis tabungan enam bulan"></canvas><figcaption>Sisa tiap bulan yang masuk tabungan. Rata rata ${formatShort(Math.round(saved6 / 6))} per bulan.</figcaption></section>
+    <section class="card"><h2>Tabungan &amp; tujuan &middot; ${formatShort(goalsSaved)} dari ${formatShort(goalsTarget)}</h2>${goalRows}<p class="mt"><a href="#/tujuan">Lihat semua tujuan</a></p></section>
     <section class="card"><h2>Transaksi terbaru</h2><table><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th></tr></thead><tbody>${rows}</tbody></table><p class="mt"><a href="#/transaksi">Lihat semua transaksi bulan ini</a></p></section>
+  </div>
   </div>`;
 }
 function viewTransactions() {
@@ -219,6 +232,11 @@ function viewReport() {
   const m = MONTHLY[state.reportMonth];
   const t = monthTotals(state.transactions, m.year, m.month);
   const rate = savingsRate(t);
+  const wiCat = state.wiCat;
+  const wiCut = state.wiCut;
+  const wiCatName = (categoryById(wiCat) || {}).name || wiCat;
+  const wiSaved = t.saved + wiCut;
+  const wiRate = t.income > 0 ? Math.round((wiSaved / t.income) * 100) : 0;
   const all = MONTHLY.map((mm) => ({ label: monthLabel(mm), ...monthTotals(state.transactions, mm.year, mm.month) }));
   const best = all.reduce((a, b) => (b.saved > a.saved ? b : a), all[0]);
   const worst = all.reduce((a, b) => (b.saved < a.saved ? b : a), all[0]);
@@ -250,21 +268,28 @@ function viewReport() {
     <section class="card"><h2>Per bulan, Juni sampai November 2026</h2><table><thead><tr><th>Bulan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Sisa</th><th class="num">Tabung</th></tr></thead><tbody>${rows}</tbody></table></section>
     <section class="card"><h2>Rincian kategori ${monthLabel(m)}</h2><table><thead><tr><th>Kategori</th><th class="num">Jumlah</th><th class="num">Bagian</th></tr></thead><tbody>${catRows}</tbody></table></section>
   </div>
+  <section class="card mt"><h2>Kalkulator Seandainya</h2>
+  <p>Potong satu kategori bulan depan, langsung lihat tabungan naik berapa.</p>
+  <form id="whatifForm" class="formgrid">
+    <div><label class="f" for="wiCat">Kategori yang dipotong</label><select id="wiCat" name="cat">${CATEGORIES.map((c) => `<option value="${c.id}"${c.id === wiCat ? " selected" : ""}>${c.name}</option>`).join("")}</select></div>
+    <div><label class="f" for="wiCut">Potong sebesar (Rp/bulan)</label><input id="wiCut" name="cut" type="number" min="0" step="50000" value="${wiCut}" required></div>
+    <div class="btnrow" style="align-self:end"><button type="submit">Hitung</button></div>
+  </form>
+  <p class="calcresult">Kalau ${esc(wiCatName)} dipotong ${formatRupiah(wiCut)} per bulan, tabungan ${monthLabel(m)} jadi <strong>${formatRupiah(wiSaved)}</strong>, naik ${formatRupiah(wiCut)}. Tingkat tabungan naik dari ${rate}% menjadi ${wiRate}%.</p>
+  </section>
   <section class="card mt"><h2>Saran untuk bulan depan</h2>${tips.map((tip) => `<p>${esc(tip)}</p>`).join("")}<p><a href="#/anggaran">Atur ulang anggaran sekarang</a></p></section>`;
 }
 function drawCharts(name) {
   if (name !== "ringkasan") return;
   const donut = document.getElementById("donutChart");
   const bar = document.getElementById("barChart");
-  const line = document.getElementById("lineChart");
   const t = totals();
   if (donut) {
     const slices = CATEGORIES.map((c) => ({ label: c.name, value: t.byCat[c.id] || 0, color: c.color })).filter((s) => s.value > 0).sort((a, b) => b.value - a.value);
-    drawDonut(donut, slices);
+    drawDonut(donut, slices, 180);
   }
   const months = MONTHLY.map((mm) => monthTotals(state.transactions, mm.year, mm.month));
-  if (bar) drawBars(bar, MONTHLY.map((mm) => monthShortLabel(mm)), months.map((x) => x.expense), "#166534");
-  if (line) drawLine(line, MONTHLY.map((mm) => monthShortLabel(mm)), months.map((x) => x.saved), "#b45309");
+  if (bar) drawBars(bar, MONTHLY.map((mm) => monthShortLabel(mm)), months.map((x) => x.saved), "#166534", 160);
 }
 function bindForms(name) {
   const txForm = document.getElementById("txForm");
@@ -329,6 +354,16 @@ function bindForms(name) {
       render();
     });
   });
+  const whatifForm = document.getElementById("whatifForm");
+  if (whatifForm) {
+    whatifForm.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const data = new FormData(whatifForm);
+      state.wiCat = String(data.get("cat") || "makan");
+      state.wiCut = Math.max(0, Math.round(Number(data.get("cut") || 0)));
+      render();
+    });
+  }
   const reportMonth = document.getElementById("reportMonth");
   if (reportMonth) reportMonth.addEventListener("change", () => { state.reportMonth = Number(reportMonth.value); render(); });
 }
